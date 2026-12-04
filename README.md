@@ -24,3 +24,5 @@ uv run server.py             # basic: ASR → Ollama → Kokoro
 ```
 
 Open http://127.0.0.1:8000
+
+To plug in your own model (any OpenAI-compatible server: vLLM, Ollama, TGI...), set `LLM_PROVIDER=openai` in `avatar/.env`.

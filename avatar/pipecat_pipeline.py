@@ -22,6 +22,7 @@ import base64
 import io
 import json
 import os
+import sys
 from collections.abc import AsyncGenerator, Callable
 
 import numpy as np
@@ -53,12 +54,10 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
 from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
-from pipecat.services.groq.llm import GroqLLMService
 from pipecat.services.kokoro.tts import KokoroTTSService
-from pipecat.services.whisper.stt import WhisperSTTServiceMLX
+from pipecat.services.whisper.stt import WhisperSTTService, WhisperSTTServiceMLX
 from pipecat.transcriptions.language import Language
 
-from asr.parakeet_stt import ParakeetSTTServiceMLX
 from llm.ollama_llm import SYSTEM_PROMPT
 from tts.kokoro_tts import VOICES
 
@@ -66,8 +65,14 @@ load_dotenv()   # GROQ_API_KEY, GROQ_MODEL (cf. pipecat-backchannel/examples/.en
 
 # ── Config ────────────────────────────────────────────────────────────────────
 # STT : "parakeet" (NVIDIA Parakeet TDT 0.6B v3) | "whisper" — ou STT_ENGINE=whisper dans .env
-STT_ENGINE    = os.getenv("STT_ENGINE", "parakeet")
-STT_MODEL     = "mlx-community/whisper-large-v3-turbo-q4"   # utilisé si STT_ENGINE=whisper
+# Hors Mac (pas de MLX) : Whisper via faster-whisper, quel que soit STT_ENGINE.
+IS_MAC        = sys.platform == "darwin"
+STT_ENGINE    = os.getenv("STT_ENGINE", "parakeet") if IS_MAC else "whisper"
+STT_MODEL     = "mlx-community/whisper-large-v3-turbo-q4"   # Mac, si STT_ENGINE=whisper
+STT_MODEL_CPU = os.getenv("WHISPER_MODEL", "small")         # Windows / Linux (faster-whisper)
+# LLM : "groq" (défaut) | "openai" = n'importe quel serveur compatible OpenAI
+# (vLLM, Ollama, TGI, LM Studio… ex. un modèle sur le cluster d'un labo)
+LLM_PROVIDER  = os.getenv("LLM_PROVIDER", "groq")
 GROQ_MODEL    = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 LANGUAGE      = Language.EN
 VOICE         = next(iter(VOICES))
@@ -123,8 +128,40 @@ class AvatarWhisperSTT(AvatarSTTMixin, WhisperSTTServiceMLX):
     pass
 
 
-class AvatarParakeetSTT(AvatarSTTMixin, ParakeetSTTServiceMLX):
+class AvatarWhisperCPUSTT(AvatarSTTMixin, WhisperSTTService):
     pass
+
+
+def _make_stt(bridge: "EventBridge"):
+    if not IS_MAC:
+        return AvatarWhisperCPUSTT(
+            bridge, settings=WhisperSTTService.Settings(model=STT_MODEL_CPU, language=LANGUAGE),
+        )
+    if STT_ENGINE == "whisper":
+        return AvatarWhisperSTT(
+            bridge, settings=WhisperSTTServiceMLX.Settings(model=STT_MODEL, language=LANGUAGE),
+        )
+    from asr.parakeet_stt import ParakeetSTTServiceMLX   # MLX : Mac uniquement
+
+    class AvatarParakeetSTT(AvatarSTTMixin, ParakeetSTTServiceMLX):
+        pass
+
+    return AvatarParakeetSTT(bridge)
+
+
+def _make_llm():
+    if LLM_PROVIDER == "openai":
+        from pipecat.services.openai.llm import OpenAILLMService
+        return OpenAILLMService(
+            api_key=os.getenv("LLM_API_KEY") or "none",
+            base_url=os.getenv("LLM_BASE_URL"),
+            settings=OpenAILLMService.Settings(model=os.getenv("LLM_MODEL")),
+        )
+    from pipecat.services.groq.llm import GroqLLMService
+    return GroqLLMService(
+        api_key=os.getenv("GROQ_API_KEY"),
+        settings=GroqLLMService.Settings(model=GROQ_MODEL),
+    )
 
 
 class SpeechTap(FrameProcessor):
@@ -209,20 +246,11 @@ class PipecatAvatarSession:
         # ── VAD (Silero) ──────────────────────────────────────────────────────
         vad = VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=SILENCE_SECS)))
 
-        # ── STT (Parakeet MLX ou Whisper MLX, cf. STT_ENGINE) ─────────────────
-        if STT_ENGINE == "whisper":
-            stt = AvatarWhisperSTT(
-                self._bridge,
-                settings=WhisperSTTServiceMLX.Settings(model=STT_MODEL, language=LANGUAGE),
-            )
-        else:
-            stt = AvatarParakeetSTT(self._bridge)
+        # ── STT (Mac : Parakeet / Whisper MLX ; sinon faster-whisper) ─────────
+        stt = _make_stt(self._bridge)
 
-        # ── LLM (Groq) ────────────────────────────────────────────────────────
-        llm = GroqLLMService(
-            api_key=os.getenv("GROQ_API_KEY"),
-            settings=GroqLLMService.Settings(model=GROQ_MODEL),
-        )
+        # ── LLM (Groq, ou serveur compatible OpenAI, cf. LLM_PROVIDER) ───────
+        llm = _make_llm()
 
         # ── TTS (Kokoro) ──────────────────────────────────────────────────────
         tts = KokoroTTSService(settings=KokoroTTSService.Settings(voice=VOICE, language=LANGUAGE))

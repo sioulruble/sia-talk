@@ -1,11 +1,14 @@
 import os
+import sys
 from dotenv import load_dotenv
 from .base import BaseASR, ASRResult
 
 load_dotenv()
 
 # "parakeet" | "faster_whisper" — ou STT_ENGINE=whisper dans .env
-ACTIVE_ENGINE = "faster_whisper" if os.getenv("STT_ENGINE", "parakeet") == "whisper" else "parakeet"
+# Hors Mac, Parakeet (MLX) n'existe pas : faster-whisper.
+_default = "parakeet" if sys.platform == "darwin" else "whisper"
+ACTIVE_ENGINE = "faster_whisper" if os.getenv("STT_ENGINE", _default) == "whisper" else "parakeet"
 
 # "tiny" | "base" | "small" — base is a good tradeoff for 16GB
 MODEL_SIZE = "base"   # multilingual — handles French proper nouns, place names

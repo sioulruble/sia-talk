@@ -17,16 +17,18 @@ dependencies = [
     "kokoro>=0.9.4",
     "en-core-web-sm",           # modèle spaCy requis par kokoro/misaki
     "faster-whisper",
-    "parakeet-mlx",
+    "parakeet-mlx; sys_platform == 'darwin'",   # MLX : Apple Silicon uniquement
     "ollama",
     # Mode --pipecat
-    "pipecat-ai[groq,silero,mlx-whisper,kokoro]==1.8.1",
+    "pipecat-ai[groq,openai,silero,whisper,kokoro]==1.8.1",
+    "pipecat-ai[mlx-whisper]==1.8.1; sys_platform == 'darwin'",
 ]
 
 [dependency-groups]
 # Scripts expérimentaux de test/ : uv sync --group lab
 lab = [
-    "pipecat-ai[groq,silero,local,whisper,mlx-whisper,piper]==1.8.1",
+    "pipecat-ai[groq,silero,local,whisper,piper]==1.8.1",
+    "pipecat-ai[mlx-whisper]==1.8.1; sys_platform == 'darwin'",
     "anthropic",
     "openai-whisper",
     "sounddevice",
