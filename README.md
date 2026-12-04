@@ -6,21 +6,13 @@ A fast research prototype to quickly test **backchannels**, **turn-taking** and 
 
 ## Stack
 
-| Block | Tools |
-|---|---|
-| Orchestration | [Pipecat](https://github.com/pipecat-ai/pipecat) |
-| VAD | Silero |
-| STT | Parakeet MLX (default), Whisper MLX, faster-whisper |
-| LLM | Groq (`--pipecat`), Ollama (`--basic`) |
-| TTS | Kokoro |
-| Avatar | [TalkingHead](https://github.com/met4citizen/TalkingHead) + three.js, word-level lipsync |
-| Server | FastAPI (WebSocket / SSE) |
+Built on [Pipecat](https://github.com/pipecat-ai/pipecat): Silero VAD detects speech, Parakeet MLX (or Whisper) transcribes it, an LLM (Groq or a local Ollama model) writes the reply, and Kokoro speaks it. A FastAPI server streams audio and word timings to a 3D [TalkingHead](https://github.com/met4citizen/TalkingHead) avatar with lipsync in the browser.
 
 ## Setup
 
 ```bash
 uv sync
-cp avatar/.env.example avatar/.env   # add your GROQ_API_KEY
+cp avatar/.env.example avatar/.env   # add your GROQ_API_KEY (or whichever provider key you use)
 ```
 
 ## Run
