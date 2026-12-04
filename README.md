@@ -2,7 +2,19 @@
 
 A fast research prototype to quickly test **backchannels**, **turn-taking** and **interruptions**. More to come.
 
-![avatar](avatar.png)
+<p align="center"><img src="avatar.png" alt="avatar" width="360"></p>
+
+## Stack
+
+| Block | Tools |
+|---|---|
+| Orchestration | [Pipecat](https://github.com/pipecat-ai/pipecat) |
+| VAD | Silero |
+| STT | Parakeet MLX (default), Whisper MLX, faster-whisper |
+| LLM | Groq (`--pipecat`), Ollama (`--basic`) |
+| TTS | Kokoro |
+| Avatar | [TalkingHead](https://github.com/met4citizen/TalkingHead) + three.js, word-level lipsync |
+| Server | FastAPI (WebSocket / SSE) |
 
 ## Setup
 
