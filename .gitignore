@@ -1,0 +1,32 @@
+# ── Secrets ───────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python / uv ───────────────────────────────────────────
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+# ── Modèles téléchargés automatiquement ──────────────────
+*.onnx
+*.onnx.json
+
+# ── Sorties d'expériences / fichiers générés ─────────────
+test/metrics_runs/
+avatar/static/speech.wav
+avatar/static/test.wav
+
+# ── Repo externe cloné (pas une dépendance) ──────────────
+test/pipecat-backchannel/
+
+# ── OS / éditeurs ─────────────────────────────────────────
+.DS_Store
+.vscode/
+.idea/
+
+# ── Claude Code (réglages locaux) ─────────────────────────
+.claude/settings.local.json

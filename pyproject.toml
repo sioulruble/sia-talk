@@ -1,0 +1,51 @@
+[project]
+name = "sia-talk"
+version = "0.1.0"
+description = "A fast research prototype to quickly test backchannels, turn-taking and interruptions."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Serveur
+    "fastapi==0.115.0",
+    "uvicorn==0.30.6",
+    "python-multipart==0.0.9",
+    "python-dotenv",
+    "loguru",
+    # Audio / TTS / ASR / LLM (mode --basic)
+    "numpy",
+    "soundfile",
+    "kokoro>=0.9.4",
+    "en-core-web-sm",           # modèle spaCy requis par kokoro/misaki
+    "faster-whisper",
+    "parakeet-mlx",
+    "ollama",
+    # Mode --pipecat
+    "pipecat-ai[groq,silero,mlx-whisper,kokoro]==1.8.1",
+]
+
+[dependency-groups]
+# Scripts expérimentaux de test/ : uv sync --group lab
+lab = [
+    "pipecat-ai[groq,silero,local,whisper,mlx-whisper,piper]==1.8.1",
+    "anthropic",
+    "openai-whisper",
+    "sounddevice",
+    "pyaudio",                  # nécessite : brew install portaudio
+    "pyttsx3",
+    "matplotlib",
+]
+# TTS OpenAI optionnel (avatar/tts/openai_tts.py)
+openai = ["openai"]
+dev = ["ruff"]
+
+[tool.uv]
+package = false                 # projet d'application, pas une lib à publier
+default-groups = ["dev"]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["test/pipecat-backchannel"]

@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>sia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/static/lib/three.module.js",
+      "three/addons/": "/static/lib/three/addons/",
+      "three/src/Three.core.js": "/static/lib/three.core.js"
+    }
+  }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:    #080808;
+      --dim:   #1a1a1a;
+      --muted: #404040;
+      --text:  #c8c8c8;
+      --h:     540px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "IBM Plex Mono", monospace;
+      font-weight: 300;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding-top: 52px;
+    }
+
+    /* ── topbar ─────────────────────────────────────────────────────── */
+    #topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 52px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 999;
+      overflow: hidden;
+      isolation: isolate;       /* contain blend modes strictly inside */
+      cursor: default;
+      user-select: none;
+    }
+
+    #topbar-text {
+      position: relative;
+      white-space: nowrap;
+    }
+
+    /* chromatic copies — no mix-blend-mode to avoid bleed */
+    #topbar-text::before,
+    #topbar-text::after {
+      content: attr(data-text);
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #topbar:hover #topbar-text::before {
+      opacity: 0.6;
+      color: #ff2d55;
+      animation: glitch-r 0.35s steps(1) infinite;
+    }
+    #topbar:hover #topbar-text::after {
+      opacity: 0.6;
+      color: #0af;
+      animation: glitch-b 0.35s steps(1) infinite;
+    }
+
+    #topbar:hover { animation: bar-shake 0.5s steps(1) infinite; }
+
+    @keyframes glitch-r {
+      0%   { transform: translateX( 3px); clip-path: inset(0 0 72% 0); }
+      14%  { transform: translateX(-4px); clip-path: inset(48% 0 30% 0); }
+      28%  { transform: translateX( 5px); clip-path: inset(20% 0 60% 0); }
+      42%  { transform: translateX(-2px); clip-path: inset(65% 0 10% 0); }
+      57%  { transform: translateX( 4px); clip-path: inset(10% 0 75% 0); }
+      71%  { transform: translateX(-5px); clip-path: inset(80% 0  5% 0); }
+      85%  { transform: translateX( 2px); clip-path: inset(35% 0 45% 0); }
+      100% { transform: translateX(-3px); clip-path: inset(55% 0 22% 0); }
+    }
+    @keyframes glitch-b {
+      0%   { transform: translateX(-4px); clip-path: inset(70% 0  5% 0); }
+      14%  { transform: translateX( 5px); clip-path: inset(25% 0 55% 0); }
+      28%  { transform: translateX(-3px); clip-path: inset(55% 0 18% 0); }
+      42%  { transform: translateX( 6px); clip-path: inset(10% 0 68% 0); }
+      57%  { transform: translateX(-2px); clip-path: inset(82% 0  3% 0); }
+      71%  { transform: translateX( 4px); clip-path: inset(40% 0 38% 0); }
+      85%  { transform: translateX(-5px); clip-path: inset( 5% 0 80% 0); }
+      100% { transform: translateX( 3px); clip-path: inset(60% 0 15% 0); }
+    }
+    @keyframes bar-shake {
+      0%   { transform: none; }
+      25%  { transform: skewX( 0.3deg) translateX( 1px); }
+      50%  { transform: none; }
+      75%  { transform: skewX(-0.2deg) translateX(-1px); }
+      100% { transform: none; }
+    }
+
+    /* scanlines — strictly inside bar */
+    #topbar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px, transparent 2px,
+        rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 3px
+      );
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    #topbar:hover::after { opacity: 1; }
+
+    .topbar-title {
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      color: var(--text);
+      text-transform: lowercase;
+    }
+    .topbar-sep { color: var(--muted); margin: 0 8px; }
+    .topbar-sub {
+      font-size: 10px;
+      font-weight: 300;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .topbar-meta {
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      color: #282828;
+      text-transform: uppercase;
+    }
+
+    /* ── main row ──────────────────────────────────────────────────── */
+    #scene {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+    }
+
+    /* left panel: transcript + pipeline */
+    #left {
+      width: 160px;
+      height: var(--h);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding-right: 14px;
+      gap: 12px;
+      padding-bottom: 8px;
+    }
+
+    #transcript {
+      flex: 1;
+      min-height: 0;            /* required for flex child to scroll */
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    /* minimal scrollbar */
+    #transcript::-webkit-scrollbar       { width: 2px; }
+    #transcript::-webkit-scrollbar-track { background: transparent; }
+    #transcript::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 1px; }
+    #transcript::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* fade top edge */
+    #transcript::before {
+      content: "";
+      position: sticky;
+      top: 0;
+      display: block;
+      height: 32px;
+      margin-bottom: -32px;
+      background: linear-gradient(to bottom, var(--bg), transparent);
+      pointer-events: none;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+
+    .line {
+      text-align: right;
+      max-width: 150px;
+      line-height: 1.5;
+      opacity: 0;
+      animation: fadein 0.5s forwards;
+    }
+    .line.user      { color: var(--muted); }
+    .line.assistant { color: var(--text); }
+    @keyframes fadein { to { opacity: 1; } }
+
+    /* signal canvas: vertical */
+    #signal {
+      width: 36px;
+      height: var(--h);
+      flex-shrink: 0;
+      opacity: 0.3;
+      transition: opacity 0.5s;
+    }
+    #signal.active { opacity: 0.9; }
+
+    /* right: avatar + controls */
+    #right {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    #avatar-container {
+      width: 420px;
+      height: var(--h);
+      position: relative;
+    }
+    #avatar-container::after {
+      content: "";
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 90px;
+      background: linear-gradient(to top, var(--bg), transparent);
+      pointer-events: none;
+    }
+
+    /* controls */
+    #controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      border-top: 1px solid var(--dim);
+      padding-top: 10px;
+      width: 420px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      outline: none;
+    }
+    input[type="text"]::placeholder { color: #282828; }
+
+    select {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10px;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+    }
+    select option { background: #111; }
+
+    button { background: transparent; border: none; cursor: pointer; padding: 0; }
+
+    #micBtn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid var(--muted) !important;
+      color: var(--muted);
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
+    }
+    #micBtn.recording {
+      border-color: var(--text) !important;
+      color: var(--text);
+      box-shadow: 0 0 10px rgba(200,200,200,0.1);
+    }
+    #micBtn:disabled { opacity: 0.15; cursor: not-allowed; }
+
+    #speakBtn {
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      transition: color 0.2s;
+    }
+    #speakBtn:hover:not(:disabled) { color: var(--text); }
+    #speakBtn:disabled { opacity: 0.2; cursor: not-allowed; }
+
+    /* ── pipeline indicator ─────────────────────────────────────────── */
+    #pipeline {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: flex-end;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.15;
+      transition: opacity 0.3s;
+    }
+    .step.active { opacity: 1; }
+    .step.done   { opacity: 0.3; }
+
+    .step-label {
+      width: 28px;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .step-bar {
+      width: 80px;
+      height: 1px;
+      background: #1a1a1a;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .step-fill {
+      position: absolute;
+      top: 0; height: 100%;
+      background: var(--text);
+      width: 0;
+    }
+
+    .step.active .step-fill {
+      width: 35%;
+      animation: scan 1s linear infinite;
+    }
+    .step.done .step-fill { width: 100%; background: var(--muted); animation: none; }
+
+    @keyframes scan {
+      0%   { left: -35%; }
+      100% { left: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <header id="topbar">
+    <div id="topbar-text" data-text="dyad — a modular platform for prototyping and evaluating spoken interaction models · turn-taking · backchannel · interruption · response latency">
+      <span class="topbar-title">dyad</span>
+      <span class="topbar-sep">—</span>
+      <span class="topbar-sub">a modular platform for prototyping and evaluating spoken interaction models &nbsp;·&nbsp; turn-taking &nbsp;·&nbsp; backchannel &nbsp;·&nbsp; interruption &nbsp;·&nbsp; response latency</span>
+    </div>
+    <span class="topbar-meta">v0.1 · 2026</span>
+  </header>
+
+  <div id="scene">
+    <div id="left">
+      <div id="transcript"></div>
+      <div id="pipeline">
+        <div class="step" id="step-asr"><span class="step-label">asr</span><div class="step-bar"><div class="step-fill"></div></div></div>
+        <div class="step" id="step-llm"><span class="step-label">llm</span><div class="step-bar"><div class="step-fill"></div></div></div>
+        <div class="step" id="step-tts"><span class="step-label">tts</span><div class="step-bar"><div class="step-fill"></div></div></div>
+      </div>
+    </div>
+    <canvas id="signal" width="36" height="540"></canvas>
+    <div id="right">
+      <div id="avatar-container"></div>
+      <div id="controls">
+        <button id="micBtn" title="hold space" style="display: none">○</button>
+        <input id="textInput" type="text" placeholder="or type…" autocomplete="off" spellcheck="false" />
+        <select id="voiceSelect"></select>
+        <button id="speakBtn" disabled>↵</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { TalkingHead } from "/static/lib/talkinghead.mjs";
+
+    // "basic" = push-to-talk (bouton / espace) ; "pipecat" = mains libres
+    const MODE = (await fetch("/api/mode").then(r => r.json())).pipeline;
+    if (MODE === "basic") document.getElementById("micBtn").style.display = "";
+
+    // ── dom refs ──────────────────────────────────────────────────────────────
+    const container  = document.getElementById("avatar-container");
+    const input      = document.getElementById("textInput");
+    const speakBtn   = document.getElementById("speakBtn");
+    const micBtn     = document.getElementById("micBtn");
+    const voiceSel   = document.getElementById("voiceSelect");
+    const transcript = document.getElementById("transcript");
+    const canvas     = document.getElementById("signal");
+    const ctx2d      = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+
+    // ── state ─────────────────────────────────────────────────────────────────
+    let micStream  = null;
+    let analyser   = null;
+    let waveData   = null;
+    let waveOn     = false;
+    let idlePhase  = 0;
+    let agentBusy  = false;
+    let stopListen = null;   // set inside listen(), called on button/key release
+
+    const SILENCE_THRESHOLD = 0.012;
+    const SILENCE_DELAY     = 1000;
+    const MIC_GATE_TAIL_MS  = 400;   // pipecat: laisse l'écho du haut-parleur s'éteindre
+
+    // ── ui helpers ────────────────────────────────────────────────────────────
+    function setStep(name) {
+      const steps = ["asr", "llm", "tts"];
+      const idx   = steps.indexOf(name);
+      steps.forEach((s, i) =>
+        document.getElementById(`step-${s}`).className =
+          "step" + (i < idx ? " done" : i === idx ? " active" : "")
+      );
+    }
+
+    function clearSteps() {
+      ["asr", "llm", "tts"].forEach(s =>
+        document.getElementById(`step-${s}`).className = "step"
+      );
+    }
+
+    function addLine(role, text) {
+      if (!text) return;
+      const el = document.createElement("div");
+      el.className  = `line ${role}`;
+      el.textContent = text;
+      transcript.appendChild(el);
+      transcript.scrollTop = transcript.scrollHeight;
+    }
+
+    function setAgentBusy(busy) {
+      agentBusy = busy;
+      micBtn.disabled  = busy;
+      speakBtn.disabled = busy;
+    }
+
+    // ── signal animation ──────────────────────────────────────────────────────
+    function drawSignal() {
+      requestAnimationFrame(drawSignal);
+      ctx2d.clearRect(0, 0, W, H);
+      ctx2d.strokeStyle = "#c8c8c8";
+      ctx2d.lineWidth   = 1;
+      ctx2d.beginPath();
+      const cx = W / 2;
+      if (analyser && waveOn) {
+        analyser.getByteTimeDomainData(waveData);
+        for (let i = 0; i < waveData.length; i++) {
+          const y = (i / waveData.length) * H;
+          const x = cx + ((waveData[i] / 128) - 1) * (W * 0.45);
+          i === 0 ? ctx2d.moveTo(x, y) : ctx2d.lineTo(x, y);
+        }
+      } else {
+        idlePhase += 0.007;
+        for (let i = 0; i <= H; i++) {
+          const x = cx + Math.sin((i / H) * Math.PI * 3 + idlePhase) * 3;
+          i === 0 ? ctx2d.moveTo(x, i) : ctx2d.lineTo(x, i);
+        }
+      }
+      ctx2d.stroke();
+    }
+    drawSignal();
+
+    // ── avatar ────────────────────────────────────────────────────────────────
+    const head = new TalkingHead(container, {
+      ttsEndpoint: null, cameraView: "upper", avatarMood: "neutral",
+    });
+    await head.showAvatar({
+      url: "/static/avatars/woman1.glb", body: "F",
+      avatarMood: "neutral", lipsyncLang: "en",
+    });
+    clearSteps();
+    speakBtn.disabled = false;
+    input.focus();
+
+    fetch("/api/voices").then(r => r.json()).then(vs => {
+      for (const [id, label] of Object.entries(vs)) {
+        const opt = document.createElement("option");
+        opt.value = id; opt.textContent = label;
+        voiceSel.appendChild(opt);
+      }
+    });
+
+    // ── pipeline ──────────────────────────────────────────────────────────────
+
+    // mic → WAV blob  (auto-stops on silence or manual button/key release)
+    async function listen() {
+      if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      const recCtx = new AudioContext();
+      const source = recCtx.createMediaStreamSource(micStream);
+      analyser     = recCtx.createAnalyser();
+      analyser.fftSize = 512;
+      waveData     = new Uint8Array(analyser.fftSize);
+      source.connect(analyser);
+
+      const chunks = [];
+      const rec    = new MediaRecorder(micStream);
+      rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      rec.start();
+
+      waveOn = true;
+      canvas.classList.add("active");
+      micBtn.classList.add("recording");
+      micBtn.textContent = "●";
+      clearSteps();
+
+      return new Promise(resolve => {
+        let hasSpeech    = false;
+        let silenceTimer = null;
+
+        function monitor() {
+          const f = new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(f);
+          const rms = Math.sqrt(f.reduce((s, v) => s + v * v, 0) / f.length);
+          if (rms > SILENCE_THRESHOLD) { hasSpeech = true; silenceTimer = null; }
+          else if (hasSpeech) {
+            if (!silenceTimer) silenceTimer = Date.now();
+            if (Date.now() - silenceTimer > SILENCE_DELAY) { finish(); return; }
+          }
+          setTimeout(monitor, 60);
+        }
+
+        async function finish() {
+          stopListen = null;
+          waveOn     = false;
+          canvas.classList.remove("active");
+          micBtn.classList.remove("recording");
+          micBtn.textContent = "○";
+          await new Promise(r => { rec.onstop = r; rec.stop(); });
+          recCtx.close(); analyser = null;
+          if (!hasSpeech) { resolve(null); return; }
+          resolve(await blobToWav(new Blob(chunks, { type: rec.mimeType })));
+        }
+
+        stopListen = finish;
+        monitor();
+      });
+    }
+
+    // WAV blob → async SSE event iterator
+    async function* chatStream(wav) {
+      const form = new FormData();
+      form.append("audio", wav, "audio.wav");
+      const res = await fetch("/api/chat", { method: "POST", body: form });
+      if (!res.ok) throw new Error(`${res.status}`);
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let   buf     = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n\n");
+        buf = lines.pop();
+        for (const line of lines)
+          if (line.startsWith("data: ")) yield JSON.parse(line.slice(6));
+      }
+    }
+
+    // SSE events → transcript text  (reads until transcript arrives)
+    async function asr(stream) {
+      while (true) {
+        const { done, value: ev } = await stream.next();
+        if (done || ev?.done) return null;
+        if (ev.step)       setStep(ev.step);
+        if (ev.transcript) { addLine("user", ev.transcript); return ev.transcript; }
+      }
+    }
+
+    // SSE events → feeds each generated sentence to tts()  (reads until done)
+    async function llm(stream) {
+      while (true) {
+        const { done, value: ev } = await stream.next();
+        if (done || ev?.done) { clearSteps(); return; }
+        if (ev.step)  setStep(ev.step);
+        if (ev.chunk) await tts(ev);
+      }
+    }
+
+    // pre-synthesized chunk → TalkingHead speech queue
+    async function tts(chunk) {
+      addLine("assistant", chunk.response_part);
+      if (chunk.mood) head.setMood(chunk.mood);
+      const binary = atob(chunk.audio_b64);
+      const bytes  = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const audio  = await head.audioCtx.decodeAudioData(bytes.buffer);
+      head.speakAudio({ audio, words: chunk.words, wtimes: chunk.wtimes, wdurations: chunk.wdurations });
+    }
+
+    // wait for TalkingHead to finish playing, then reset to neutral
+    async function speak() {
+      await new Promise(resolve => {
+        const check = () => head.isSpeaking ? setTimeout(check, 100) : resolve();
+        setTimeout(check, 300);
+      });
+      head.setMood("neutral");
+    }
+
+    // ── WAV encoder: raw blob → 16kHz mono WAV (Whisper format) ──────────────
+    async function blobToWav(blob) {
+      const arrayBuf = await blob.arrayBuffer();
+      const tmpCtx   = new AudioContext({ sampleRate: 16000 });
+      const audioBuf = await tmpCtx.decodeAudioData(arrayBuf);
+      await tmpCtx.close();
+      const samples = audioBuf.getChannelData(0);
+      const byteLen = samples.length * 2;
+      const view    = new DataView(new ArrayBuffer(44 + byteLen));
+      const str     = (o, s) => [...s].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+      str(0, "RIFF"); view.setUint32(4, 36 + byteLen, true);
+      str(8, "WAVE"); str(12, "fmt ");
+      view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);  view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true); view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true); str(36, "data");
+      view.setUint32(40, byteLen, true);
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([view.buffer], { type: "audio/wav" });
+    }
+
+    // ── conversation turn: mic ────────────────────────────────────────────────
+
+    async function conversationTurn() {
+      const audioIn = await listen();
+      if (!audioIn) return;
+
+      setAgentBusy(true);
+      try {
+        const stream = chatStream(audioIn);
+        const text   = await asr(stream);
+        if (text)   await llm(stream);
+        await speak();
+      } catch (err) {
+        clearSteps(); console.error(err);
+      } finally {
+        setAgentBusy(false);
+      }
+    }
+
+    // ── conversation turn: text input ─────────────────────────────────────────
+
+    async function speakText() {
+      const text = input.value.trim();
+      if (!text || agentBusy) return;
+
+      if (MODE === "pipecat") {
+        liveWs?.readyState === WebSocket.OPEN && liveWs.send(JSON.stringify({ type: "speak", text }));
+        input.value = "";
+        return;
+      }
+
+      setAgentBusy(true);
+      setStep("tts");
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: voiceSel.value }),
+        });
+        if (!res.ok) throw new Error(`${res.status}`);
+        addLine("assistant", text);
+        await tts({ ...(await res.json()), response_part: text });
+        await speak();
+      } catch (err) {
+        console.error(err);
+      } finally {
+        clearSteps();
+        setAgentBusy(false);
+        input.value = "";
+      }
+    }
+
+    // ── conversation mains libres (mode pipecat) ──────────────────────────────
+    // Le micro est streamé en continu (PCM 16 bits, 16 kHz mono) sur /ws ; la
+    // VAD côté serveur décide quand l'utilisateur a fini de parler. Le micro
+    // est coupé pendant que l'avatar parle (+ traîne), comme le MicGate de
+    // pipeline_pipecat.py : sinon il s'entendrait lui-même.
+
+    const PCM16K_WORKLET = `
+      class Pcm16k extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.ratio = sampleRate / 16000;   // décimation par moyenne
+          this.t = 0; this.acc = 0; this.cnt = 0;
+          this.out = new Int16Array(320);    // 20 ms
+          this.n = 0;
+        }
+        process(inputs) {
+          const ch = inputs[0][0];
+          if (!ch) return true;
+          for (let k = 0; k < ch.length; k++) {
+            this.acc += ch[k]; this.cnt++; this.t += 1;
+            if (this.t >= this.ratio) {
+              this.t -= this.ratio;
+              const s = Math.max(-1, Math.min(1, this.acc / this.cnt));
+              this.out[this.n++] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+              this.acc = 0; this.cnt = 0;
+              if (this.n === this.out.length) {
+                this.port.postMessage(this.out.buffer.slice(0));
+                this.n = 0;
+              }
+            }
+          }
+          return true;
+        }
+      }
+      registerProcessor("pcm16k", Pcm16k);
+    `;
+
+    let liveWs    = null;
+    let botTurn   = false;   // une réponse est en cours (du 1er chunk au "done")
+    let gateUntil = 0;
+    let playQueue = Promise.resolve();   // garde l'ordre des chunks
+
+    function micGated() {
+      if (botTurn || head.isSpeaking) {
+        gateUntil = Date.now() + MIC_GATE_TAIL_MS;
+        return true;
+      }
+      return Date.now() < gateUntil;
+    }
+
+    function onLiveEvent(ev) {
+      if (ev.step)       setStep(ev.step);
+      if (ev.transcript) addLine("user", ev.transcript);
+      if (ev.chunk) {
+        botTurn   = true;
+        playQueue = playQueue.then(() => tts(ev));
+      }
+      if (ev.done) {
+        playQueue = playQueue.then(async () => {
+          await speak();
+          clearSteps();
+          botTurn = false;
+        });
+      }
+    }
+
+    function connectLive() {
+      liveWs = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+      liveWs.onmessage = e => onLiveEvent(JSON.parse(e.data));
+      liveWs.onclose   = () => { console.warn("ws closed, reconnecting…"); setTimeout(connectLive, 1000); };
+    }
+
+    async function startLive() {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      const micCtx = new AudioContext();
+      await micCtx.audioWorklet.addModule(
+        URL.createObjectURL(new Blob([PCM16K_WORKLET], { type: "application/javascript" }))
+      );
+      const source = micCtx.createMediaStreamSource(micStream);
+      analyser = micCtx.createAnalyser();
+      analyser.fftSize = 512;
+      waveData = new Uint8Array(analyser.fftSize);
+      source.connect(analyser);
+
+      const pcmNode = new AudioWorkletNode(micCtx, "pcm16k");
+      const mute    = micCtx.createGain();
+      mute.gain.value = 0;
+      source.connect(pcmNode).connect(mute).connect(micCtx.destination);
+
+      pcmNode.port.onmessage = e => {
+        const live = !micGated();
+        waveOn = live;
+        canvas.classList.toggle("active", live);
+        if (live && liveWs?.readyState === WebSocket.OPEN) liveWs.send(e.data);
+      };
+
+      connectLive();
+
+      // Les navigateurs bloquent l'audio tant qu'il n'y a pas eu d'interaction
+      // avec la page : on relance les AudioContext au premier clic/touche.
+      const resume = () => { micCtx.resume(); head.audioCtx.resume(); };
+      resume();
+      if (micCtx.state !== "running" || head.audioCtx.state !== "running") {
+        addLine("assistant", "(click anywhere to enable audio)");
+        document.addEventListener("pointerdown", resume, { once: true });
+        document.addEventListener("keydown", resume, { once: true });
+      }
+    }
+
+    // ── event listeners ───────────────────────────────────────────────────────
+
+    speakBtn.addEventListener("click", speakText);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") speakText(); });
+
+    if (MODE === "pipecat") {
+      startLive().catch(err => { console.error(err); addLine("assistant", `(mic error: ${err.message})`); });
+    } else {
+      micBtn.addEventListener("mousedown",  () => conversationTurn());
+      micBtn.addEventListener("mouseup",    () => stopListen?.());
+      micBtn.addEventListener("mouseleave", () => stopListen?.());
+
+      document.addEventListener("keydown", e => {
+        if (e.code === "Space" && document.activeElement !== input && !agentBusy) {
+          e.preventDefault(); conversationTurn();
+        }
+      });
+      document.addEventListener("keyup", e => {
+        if (e.code === "Space") stopListen?.();
+      });
+    }
+  </script>
+</body>
+</html>
