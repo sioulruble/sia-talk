@@ -2,7 +2,7 @@
 
 A fast research prototype to quickly test **backchannels**, **turn-taking** and **interruptions**. More to come.
 
-<p align="center"><img src="avatar.png" alt="avatar" width="360"></p>
+<p align="center"><img src="assets/avatar.png" alt="avatar" width="360"></p>
 
 ## Stack
 
