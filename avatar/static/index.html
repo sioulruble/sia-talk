@@ -492,13 +492,12 @@
     drawSignal();
 
     // ── avatar ────────────────────────────────────────────────────────────────
+    // config de l'avatar choisie au lancement du serveur (--avatar <nom>)
+    const avatarCfg = await fetch("/api/avatar").then(r => r.json());
     const head = new TalkingHead(container, {
-      ttsEndpoint: null, cameraView: "upper", avatarMood: "neutral",
+      ttsEndpoint: null, cameraView: avatarCfg.cameraView, avatarMood: avatarCfg.avatarMood,
     });
-    await head.showAvatar({
-      url: "/static/avatars/woman1.glb", body: "F",
-      avatarMood: "neutral", lipsyncLang: "en",
-    });
+    await head.showAvatar(avatarCfg);
     clearSteps();
     speakBtn.disabled = false;
     input.focus();

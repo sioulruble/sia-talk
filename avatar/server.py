@@ -20,6 +20,15 @@ from llm.base import Message
 # "basic" | "pipecat" — choisi en ligne de commande (--basic / --pipecat)
 PIPELINE = "basic"
 
+# Avatars disponibles — choisi en ligne de commande (--avatar <nom>)
+AVATARS: dict[str, dict] = {
+    "woman1": {"url": "/static/avatars/woman1.glb", "body": "F", "cameraView": "upper",
+               "lipsyncLang": "en", "avatarMood": "neutral"},
+    "edgar":  {"url": "/static/avatars/edgar.glb", "body": "M", "cameraView": "upper",
+               "lipsyncLang": "en", "avatarMood": "neutral"},
+}
+AVATAR = "woman1"
+
 tts_engine: BaseTTS = None
 asr_engine: BaseASR = None
 llm_engine: BaseLLM = None
@@ -64,7 +73,7 @@ def sse(data: dict) -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global tts_engine, asr_engine, llm_engine
-    print(f"[server] pipeline: {PIPELINE}")
+    print(f"[server] pipeline: {PIPELINE}, avatar: {AVATAR}")
     if PIPELINE == "pipecat":
         # La pipeline est créée à chaque connexion WebSocket (cf. /ws)
         import pipecat_pipeline  # noqa: F401 — échoue tôt si pipecat manque
@@ -177,6 +186,11 @@ async def mode():
     return {"pipeline": PIPELINE}
 
 
+@app.get("/api/avatar")
+async def avatar():
+    return AVATARS[AVATAR]
+
+
 @app.websocket("/ws")
 async def ws_conversation(ws: WebSocket):
     """Mode --pipecat : micro en continu → pipeline Pipecat → événements JSON."""
@@ -209,6 +223,9 @@ if __name__ == "__main__":
     mode.add_argument("--pipecat", dest="pipeline", action="store_const", const="pipecat",
                       help="pipeline Pipecat mains libres (VAD → Whisper MLX → Groq → Kokoro)")
     parser.set_defaults(pipeline="basic")
-    PIPELINE = parser.parse_args().pipeline
+    parser.add_argument("--avatar", default="woman1", choices=sorted(AVATARS),
+                        help="avatar 3D affiché (défaut : woman1)")
+    args = parser.parse_args()
+    PIPELINE, AVATAR = args.pipeline, args.avatar
 
     uvicorn.run(app, host="127.0.0.1", port=8000)
