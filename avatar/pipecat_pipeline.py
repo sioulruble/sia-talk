@@ -240,7 +240,8 @@ class SpeechTap(FrameProcessor):
 class PipecatAvatarSession:
     """Une conversation = une connexion WebSocket = une pipeline Pipecat."""
 
-    def __init__(self, clean: Callable[[str], str], detect_mood: Callable[[str], str]):
+    def __init__(self, clean: Callable[[str], str], detect_mood: Callable[[str], str],
+                 voice: str = VOICE):
         self._bridge = EventBridge()
 
         # ── VAD (Silero) ──────────────────────────────────────────────────────
@@ -253,7 +254,7 @@ class PipecatAvatarSession:
         llm = _make_llm()
 
         # ── TTS (Kokoro) ──────────────────────────────────────────────────────
-        tts = KokoroTTSService(settings=KokoroTTSService.Settings(voice=VOICE, language=LANGUAGE))
+        tts = KokoroTTSService(settings=KokoroTTSService.Settings(voice=voice, language=LANGUAGE))
 
         # ── Contexte de conversation (historique) ─────────────────────────────
         self._context = LLMContext(messages=self._initial_messages())

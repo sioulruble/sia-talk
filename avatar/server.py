@@ -21,11 +21,15 @@ from llm.base import Message
 PIPELINE = "basic"
 
 # Avatars disponibles — choisi en ligne de commande (--avatar <nom>)
+# "voices" : voix par défaut de l'avatar, par ordre de préférence (la première
+# que le moteur TTS connaît est retenue : Kokoro, puis OpenAI).
 AVATARS: dict[str, dict] = {
     "woman1": {"url": "/static/avatars/woman1.glb", "body": "F", "cameraView": "upper",
-               "lipsyncLang": "en", "avatarMood": "neutral"},
+               "lipsyncLang": "en", "avatarMood": "neutral",
+               "voices": ["af_heart", "nova"]},
     "edgar":  {"url": "/static/avatars/edgar.glb", "body": "M", "cameraView": "upper",
-               "lipsyncLang": "en", "avatarMood": "neutral"},
+               "lipsyncLang": "en", "avatarMood": "neutral",
+               "voices": ["am_michael", "echo"]},
 }
 AVATAR = "woman1"
 
@@ -53,6 +57,21 @@ _MOOD_KEYWORDS: dict[str, list[str]] = {
     "disgust": ["disgusting", "horrible", "gross", "revolting", "nasty", "inappropriate",
                  "wrong", "unpleasant", "disturbing", "unsettling"],
 }
+
+def avatar_voice(available) -> str:
+    """Voix par défaut de l'avatar courant parmi celles du moteur TTS."""
+    for v in AVATARS[AVATAR].get("voices", []):
+        if v in available:
+            return v
+    return next(iter(available))
+
+
+def available_voices():
+    if PIPELINE == "pipecat":
+        from tts.kokoro_tts import VOICES
+        return VOICES
+    return tts_engine.voices
+
 
 def clean(text: str) -> str:
     return _EMOJI_RE.sub("", text).strip()
@@ -98,7 +117,7 @@ async def tts(req: TTSRequest):
     if PIPELINE == "pipecat":
         raise HTTPException(409, "pipecat mode: send text over /ws")
 
-    voice  = req.voice or next(iter(tts_engine.voices))
+    voice  = req.voice or avatar_voice(tts_engine.voices)
     result = await tts_engine.synthesize(req.text, voice)
     return {
         "audio_b64":    base64.b64encode(result.audio_bytes).decode(),
@@ -131,7 +150,7 @@ async def chat(audio: UploadFile = File(...)):
         # First sentence starts TTS before LLM is done = low latency
         yield sse({"step": "llm", "transcript": asr_result.text})
 
-        voice        = next(iter(tts_engine.voices))
+        voice        = avatar_voice(tts_engine.voices)
         full_reply   = []
 
         async for sentence in llm_engine.stream_sentences(history, asr_result.text):
@@ -175,10 +194,7 @@ async def reset():
 
 @app.get("/api/voices")
 async def voices():
-    if PIPELINE == "pipecat":
-        from tts.kokoro_tts import VOICES
-        return VOICES
-    return tts_engine.voices
+    return available_voices()
 
 
 @app.get("/api/mode")
@@ -188,7 +204,7 @@ async def mode():
 
 @app.get("/api/avatar")
 async def avatar():
-    return AVATARS[AVATAR]
+    return {**AVATARS[AVATAR], "voice": avatar_voice(available_voices())}
 
 
 @app.websocket("/ws")
@@ -199,7 +215,8 @@ async def ws_conversation(ws: WebSocket):
         await ws.close(code=1008, reason="server not started with --pipecat")
         return
     from pipecat_pipeline import PipecatAvatarSession
-    session = PipecatAvatarSession(clean=clean, detect_mood=detect_mood)
+    session = PipecatAvatarSession(clean=clean, detect_mood=detect_mood,
+                                   voice=avatar_voice(available_voices()))
     pipecat_sessions.add(session)
     try:
         await session.run(ws)
